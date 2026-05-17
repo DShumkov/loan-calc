@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package loan.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/dshumkov/calc/internal/genproto/loan/v1;loanv1";
+
+// LoanCalculator computes loan repayment amounts.
+//
+// Single RPC per task brief: monthly repayment via Excel PMT formula.
+service LoanCalculator {
+  rpc CalculateMonthlyRepayment(CalculateMonthlyRepaymentRequest)
+      returns (CalculateMonthlyRepaymentResponse);
+}
+
+message CalculateMonthlyRepaymentRequest {
+  // Principal in minor currency units (cents). Must be > 0.
+  // int64 cents at the API boundary; no float64 in the calc path.
+  int64 loan_amount_cents = 1;
+
+  // Annual interest rate in basis points. 525 = 5.25%. Must be >= 0.
+  int32 annual_interest_bps = 2;
+
+  // Total number of monthly payments. Must be > 0.
+  int32 number_of_payments = 3;
+
+  // ISO 4217 currency code. Defaults to "NZD" if empty.
+  string currency = 4;
+}
+
+message CalculateMonthlyRepaymentResponse {
+  // Monthly repayment in minor currency units (cents), banker's-rounded.
+  int64 monthly_repayment_cents = 1;
+
+  // UUID of the persisted audit row.
+  string request_id = 2;
+
+  google.protobuf.Timestamp calculated_at = 3;
+}

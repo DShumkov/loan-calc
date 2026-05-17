@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:18.0-alpine
+    environment:
+      POSTGRES_USER: calc
+      POSTGRES_PASSWORD: calc
+      POSTGRES_DB: calc
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calc -d calc"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - calc-pg:/var/lib/postgresql/data
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../db/migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://calc:calc@postgres:5432/calc?sslmode=disable"
+      - "up"
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DSN: postgres://calc:calc@postgres:5432/calc?sslmode=disable
+      GRPC_ADDR: ":50051"
+      HTTP_ADDR: ":8080"
+    ports:
+      - "50051:50051"
+      - "8080:8080"
+
+volumes:
+  calc-pg:
